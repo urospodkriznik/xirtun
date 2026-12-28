@@ -11,6 +11,7 @@ from typing import Any
 
 from xirtun.llm.base import LLMClient
 from xirtun.pipeline.models import ExerciseExtraction
+from xirtun.pipeline.timing import keep_in_past
 
 EXERCISE_SYSTEM = (
     "You convert a description of physical activity into structured exercise events "
@@ -28,6 +29,8 @@ EXERCISE_SYSTEM = (
     "Set occurred_at to your best ISO-8601 estimate of WHEN it happened, using the "
     "current date/time and cues ('this morning', 'yesterday'); express it with the "
     "same UTC offset as the current time. If there's no cue, leave occurred_at null.\n"
+    "A clock time still ahead of the current time means the PREVIOUS day ('at 7pm' sent "
+    "at 2am is yesterday evening) — entries are never in the future.\n"
     "Respond using the provided schema."
 )
 
@@ -49,4 +52,7 @@ def structure_exercise(
         {"role": "system", "content": EXERCISE_SYSTEM},
         {"role": "user", "content": user},
     ]
-    return llm.complete(messages, schema=ExerciseExtraction).data
+    data = llm.complete(messages, schema=ExerciseExtraction).data
+    if data:
+        keep_in_past(data.get("exercises"), now)
+    return data

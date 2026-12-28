@@ -1216,7 +1216,8 @@ def test_unnamed_saved_meal_is_not_expanded_into_the_diary(conn):
     messenger = FakeMessenger()
 
     handle_message("0.9l smoothie of 2 big bananas, iat cereals", chat_id="c1",
-                   llm=llm, conn=conn, messenger=messenger)
+                   llm=llm, conn=conn, messenger=messenger,
+                   now=datetime(2026, 6, 23, 12, 0, tzinfo=timezone.utc))
 
     ack = messenger.sent[-1]
     assert "chocolate" not in ack and "muesli" not in ack   # never eaten, never logged
@@ -1241,7 +1242,8 @@ def test_named_saved_meal_still_expands(conn):
     messenger = FakeMessenger()
 
     handle_message("I had my breakfast cereals", chat_id="c1", llm=llm, conn=conn,
-                   messenger=messenger)
+                   messenger=messenger,
+                   now=datetime(2026, 6, 23, 12, 0, tzinfo=timezone.utc))
 
     assert "muesli with nuts" in messenger.sent[-1]
     assert "oat milk" in messenger.sent[-1]

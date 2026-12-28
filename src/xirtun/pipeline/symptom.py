@@ -11,6 +11,7 @@ from typing import Any
 
 from xirtun.llm.base import LLMClient
 from xirtun.pipeline.models import SymptomExtraction
+from xirtun.pipeline.timing import keep_in_past
 
 # Instructs the model to structure one or more reported symptoms, infer when each
 # occurred, and ask for clarification when a report is too vague.
@@ -30,6 +31,8 @@ SYMPTOM_SYSTEM = (
     "occurred/started, using the current date/time and cues ('this morning', "
     "'after lunch', 'right now'); express it with the same UTC offset as the "
     "current time. If there's no cue, leave occurred_at null.\n"
+    "A clock time still ahead of the current time means the PREVIOUS day ('at 7pm' sent "
+    "at 2am is yesterday evening) — entries are never in the future.\n"
     "Do NOT diagnose or speculate about causes. Respond using the provided schema."
 )
 
@@ -45,4 +48,6 @@ def structure_symptom(llm: LLMClient, text: str, *, now: datetime | None = None)
         {"role": "user", "content": user},
     ]
     response = llm.complete(messages, schema=SymptomExtraction)
+    if response.data:
+        keep_in_past(response.data.get("symptoms"), now)
     return response.data

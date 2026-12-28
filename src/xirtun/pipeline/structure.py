@@ -12,6 +12,7 @@ from typing import Any
 
 from xirtun.llm.base import LLMClient
 from xirtun.pipeline.models import MealExtraction
+from xirtun.pipeline.timing import keep_in_past
 from xirtun.storage import custom_meals
 
 # Instructs the model to decompose meals into ingredients, estimate nutrition, tag
@@ -31,6 +32,8 @@ STRUCTURE_SYSTEM = (
     "For each meal, set occurred_at to your best ISO-8601 estimate of WHEN it was "
     "eaten, using the current date/time provided and any cue in the text ('lunch', "
     "'this morning', 'yesterday'). If there is no time cue, leave occurred_at null.\n"
+    "A clock time still ahead of the current time means the PREVIOUS day ('at 7pm' sent "
+    "at 2am is yesterday evening) — entries are never in the future.\n"
     "For each meal's items:\n"
     "- Break composite foods into likely component ingredients when it matters for "
     "allergen/sensitivity tracking (a sandwich -> bread, chicken, mayo, lettuce).\n"
@@ -183,7 +186,9 @@ def structure_meal(
             schema=MealExtraction,
         )
         if retry.data and not _problems(retry.data, text):
-            return retry.data
+            data = retry.data
+    if data:
+        keep_in_past(data.get("meals"), now)
     return data
 
 
